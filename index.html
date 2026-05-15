@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Invoice Approval — InvoiceAI</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f5f7;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;-webkit-font-smoothing:antialiased}
+.card{background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,0.08);max-width:460px;width:100%;overflow:hidden}
+.hdr{background:linear-gradient(135deg,#1a1f36 0%,#2d3561 100%);padding:28px 36px;text-align:center}
+.hdr h1{margin:0 0 4px;font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.3px}
+.hdr p{margin:0;font-size:10px;color:rgba(255,255,255,0.4);letter-spacing:0.08em;text-transform:uppercase}
+.body{padding:36px 32px;text-align:center}
+.ring{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:28px;line-height:1}
+.ring.loading{background:#f3f4f6;border:2.5px solid #d1d5db;color:#9ca3af}
+.ring.ok-approve{background:#dcfce7;border:2.5px solid #16a34a;color:#16a34a}
+.ring.ok-reject{background:#fee2e2;border:2.5px solid #dc2626;color:#dc2626}
+.ring.err{background:#fef9c3;border:2.5px solid #f59e0b;color:#f59e0b}
+h2{margin:0 0 10px;font-size:22px;font-weight:700;color:#111827}
+.sub{margin:0;font-size:14px;color:#6b7280;line-height:1.7}
+.meta{width:100%;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-top:20px;text-align:left;border-collapse:collapse}
+.meta td{padding:9px 16px;font-size:13px;border-bottom:1px solid #f3f4f6}
+.meta tr:last-child td{border-bottom:none}
+.lbl{color:#6b7280}
+.val{color:#111827;font-weight:600;text-align:right}
+.val.mono{font-family:'Courier New',monospace}
+.val.sm{color:#9ca3af;font-weight:400;font-size:12px}
+.badge{display:inline-block;padding:2px 12px;border-radius:99px;font-size:12px;font-weight:600}
+.badge.a{background:#dcfce7;color:#15803d}
+.badge.r{background:#fee2e2;color:#b91c1c}
+.lock{margin-top:24px}
+.lock-lbl{font-size:11px;color:#9ca3af;margin-bottom:10px;letter-spacing:0.05em;text-transform:uppercase;font-weight:600}
+.btns{display:flex;gap:12px;justify-content:center;margin-bottom:6px}
+.btn{padding:10px 22px;border-radius:8px;font-size:13px;font-weight:600;cursor:not-allowed;border:none}
+.btn.a-on{background:#16a34a;color:#fff;border:2px solid #16a34a;box-shadow:0 0 0 4px #16a34a26;opacity:1}
+.btn.a-off{background:#f3f4f6;color:#9ca3af;border:2px solid #e5e7eb;opacity:0.38}
+.btn.r-on{background:#dc2626;color:#fff;border:2px solid #dc2626;box-shadow:0 0 0 4px #dc262626;opacity:1}
+.btn.r-off{background:#f3f4f6;color:#9ca3af;border:2px solid #e5e7eb;opacity:0.38}
+.lock-note{font-size:11px;color:#d1d5db}
+.ftr{background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px 32px;text-align:center;font-size:11px;color:#d1d5db}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{width:28px;height:28px;border:3px solid #e5e7eb;border-top-color:#9ca3af;border-radius:50%;animation:spin 0.8s linear infinite;margin:auto}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="hdr"><h1>InvoiceAI</h1><p>Finance Suite</p></div>
+  <div class="body" id="body">
+    <div class="ring loading"><div class="spinner"></div></div>
+    <h2>Processing...</h2>
+    <p class="sub">Please wait while we record your decision.</p>
+  </div>
+  <div class="ftr">&copy; <span id="yr"></span> Varun ERP Solutions &middot; All rights reserved</div>
+</div>
+<script>
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+var API = 'https://trlyvlnziepzjqoabtve.supabase.co/functions/v1/approve';
+
+var params = new URLSearchParams(window.location.search);
+var LOG_ID = params.get('log_id') || '';
+var ACTION = (params.get('action') || '').toUpperCase();
+
+function usd(n){return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);}
+function dt(d){return new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(d)+' UTC';}
+
+function show(s){
+  var b=document.getElementById('body');
+  if(s.loading){
+    b.innerHTML='<div class="ring loading"><div class="spinner"></div></div><h2>Processing...</h2><p class="sub">Please wait while we record your decision.</p>';
+    return;
+  }
+  if(!s.ok){
+    b.innerHTML='<div class="ring err">&#9888;</div><h2>Action failed</h2><p class="sub">We could not process your action:<br><em>'+s.error+'</em></p>';
+    return;
+  }
+  var apr=ACTION==='APPROVED';
+  var amt=s.amount!=null?'<tr><td class="lbl">Amount</td><td class="val">'+usd(s.amount)+'</td></tr>':'';
+  b.innerHTML=
+    '<div class="ring '+(apr?'ok-approve':'ok-reject')+'">'+(apr?'&#10003;':'&#10005;')+'</div>'+
+    '<h2>Invoice '+(apr?'approved':'rejected')+'</h2>'+
+    '<p class="sub">Invoice <strong>'+s.inv+'</strong> has been marked as <strong>'+s.status+'</strong>.</p>'+
+    '<table class="meta">'+
+      '<tr><td class="lbl">Invoice number</td><td class="val mono">'+s.inv+'</td></tr>'+
+      amt+
+      '<tr><td class="lbl">Status</td><td class="val"><span class="badge '+(apr?'a':'r')+'">'+s.status+'</span></td></tr>'+
+      '<tr><td class="lbl">Recorded at</td><td class="val sm">'+dt(new Date())+'</td></tr>'+
+    '</table>'+
+    '<div class="lock">'+
+      '<p class="lock-lbl">&#128274; Decision locked</p>'+
+      '<div class="btns">'+
+        '<button class="btn '+(apr?'a-on':'a-off')+'" disabled>&#10003;&nbsp;'+(apr?'Approved':'Approve')+'</button>'+
+        '<button class="btn '+(!apr?'r-on':'r-off')+'" disabled>&#10005;&nbsp;'+(!apr?'Rejected':'Reject')+'</button>'+
+      '</div>'+
+      '<p class="lock-note">Your decision has been recorded and cannot be changed.</p>'+
+    '</div>';
+}
+
+async function run(){
+  if(!LOG_ID){show({ok:false,error:'Missing approval link. This link may be malformed.'});return;}
+  if(ACTION!=='APPROVED'&&ACTION!=='REJECTED'){show({ok:false,error:'Unknown action "'+ACTION+'". Expected APPROVED or REJECTED.'});return;}
+  show({loading:true});
+  try{
+    var res=await fetch(API+'?log_id='+encodeURIComponent(LOG_ID)+'&action='+ACTION+'&mode=process');
+    var data=await res.json();
+    if(!data.success){show({ok:false,error:data.error||'The action could not be completed.'});return;}
+    show({ok:true,inv:data.invoice_number||'—',amount:data.total_amount,status:data.approval_status||ACTION});
+  }catch(e){
+    show({ok:false,error:'A network error occurred. Please try again.'});
+  }
+}
+run();
+</script>
+</body>
+</html>
